@@ -125,8 +125,22 @@ class ArmConfigurationPath(ConfigurationPath):
                 [max_vel * vel_correction, max_accel, max_jerk],
                 [1], target_pos_vel)
             state = 0
+            step_count = 0
+            max_steps = 10000
             while state == 0:
                 state, pos_vel_accel = sim.simRMLStep(rml_handle, dt, 1)
+                step_count += 1
+                # 每5000步打印一次进度
+                if step_count % 2000 == 0:
+                    print(f"[RML进度] 步数={step_count}, pos={pos_vel_accel[0]:.6f}/{target_pos_vel[0]:.6f}, vel={pos_vel_accel[1]:.6f}, state={state}")
+                
+                # 安全退出
+                if step_count > max_steps:
+                    print(f"[RML错误] 超过最大步数 {max_steps}，强制退出")
+                    print(f"[RML错误] 当前: pos={pos_vel_accel[0]}, 目标: {target_pos_vel[0]}")
+                    print(f"[RML错误] vel_correction={vel_correction}, dt={dt}")
+                    raise RuntimeError(f"[RML错误] 超过最大步数 {max_steps}，强制退出")
+                
                 if state >= 0:
                     pos = pos_vel_accel[0]
                     for i in range(len(lengths)-1):
@@ -148,6 +162,7 @@ class ArmConfigurationPath(ConfigurationPath):
                             if m > rMax:
                                 rMax = m
                             break
+            print(f"[RML完成] 总步数={step_count}, final_state={state}, rMax={rMax:.6f}, vel_correction={vel_correction:.6f}")
             sim.simRMLRemove(rml_handle)
             if rMax > 1.001:
                 vel_correction = vel_correction / rMax
